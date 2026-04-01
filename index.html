@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>WAMS – Sign In</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+
+<!-- ✅ Supabase CDN -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #f0f8fb;
+  --white:     #ffffff;
+  --border:    #d0e8f0;
+  --text-dark: #1a2e3b;
+  --text-mid:  #5a7a8e;
+  --text-lite: #a8c2cc;
+  --teal:      #00b49a;
+  --teal-lt:   #00c9a7;
+  --teal-dim:  #009e88;
+  --blue:      #4ab8d8;
+  --blue-dim:  #2a9fbe;
+  --red:       #e74c3c;
+  --font:      'Nunito', sans-serif;
+  --mono:      'Space Mono', monospace;
+}
+
+html, body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text-dark);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+#bg-canvas { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; }
+
+.page {
+  position: relative; z-index: 1;
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  padding: 40px 20px;
+}
+
+.page-inner {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; max-width: 1040px; gap: 0;
+}
+
+/* ── LEFT PANEL ── */
+.left-panel {
+  display: flex; flex-direction: column;
+  justify-content: center; padding: 40px 60px 40px 40px; flex: 1;
+}
+.brand { display: flex; align-items: center; gap: 14px; margin-bottom: 54px; }
+.brand-icon {
+  width: 50px; height: 50px;
+  background: linear-gradient(135deg, var(--teal), var(--blue));
+  border-radius: 14px; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 8px 28px rgba(0,180,154,0.28), 0 2px 8px rgba(0,0,0,0.06); flex-shrink: 0;
+}
+.brand-icon svg { color: white; }
+.brand-name { font-size: 22px; font-weight: 900; letter-spacing: 0.08em; color: var(--text-dark); line-height: 1; }
+.brand-sub  { font-size: 10px; font-weight: 600; letter-spacing: 0.18em; color: var(--text-lite); text-transform: uppercase; margin-top: 4px; }
+
+.left-headline { font-size: 44px; font-weight: 900; line-height: 1.12; color: var(--text-dark); margin-bottom: 18px; letter-spacing: -0.015em; }
+.left-headline .accent { background: linear-gradient(90deg, var(--teal), var(--blue)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.left-desc { font-size: 15px; color: var(--text-mid); line-height: 1.75; max-width: 380px; margin-bottom: 46px; }
+
+.feature-list { display: flex; flex-direction: column; gap: 14px; }
+.feature-item { display: flex; align-items: center; gap: 14px; font-size: 13.5px; font-weight: 600; color: var(--text-mid); }
+.feature-dot { width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+.feature-dot.teal   { background: rgba(0,180,154,0.1);  border: 1px solid rgba(0,180,154,0.22); }
+.feature-dot.blue   { background: rgba(74,184,216,0.1); border: 1px solid rgba(74,184,216,0.22); }
+.feature-dot.orange { background: rgba(245,166,35,0.1); border: 1px solid rgba(245,166,35,0.22); }
+
+.stats-strip { display: flex; gap: 28px; margin-top: 50px; padding-top: 26px; border-top: 1px solid var(--border); }
+.stat-num { font-size: 22px; font-weight: 900; line-height: 1; background: linear-gradient(90deg, var(--teal), var(--blue)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.stat-desc { font-size: 10.5px; font-weight: 700; color: var(--text-lite); margin-top: 4px; letter-spacing: 0.06em; }
+
+.panel-divider {
+  width: 1px;
+  background: linear-gradient(to bottom, transparent, var(--border), rgba(0,180,154,0.22), var(--border), transparent);
+  margin: 40px 0;
+}
+
+/* ── RIGHT PANEL ── */
+.right-panel { display: flex; align-items: center; justify-content: center; padding: 40px 40px 40px 60px; flex-shrink: 0; width: 520px; }
+
+.auth-card {
+  width: 100%; max-width: 520px;
+  background: rgba(255,255,255,0.88);
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  border-radius: 22px;
+  border: 1px solid rgba(255,255,255,0.92);
+  padding: 40px;
+  box-shadow: 0 4px 6px rgba(0,80,60,0.03), 0 20px 60px rgba(0,100,80,0.1), 0 0 0 1px rgba(0,180,154,0.07), inset 0 1px 0 rgba(255,255,255,0.8);
+  position: relative; overflow: hidden;
+  transition: box-shadow 0.35s, transform 0.35s;
+}
+.auth-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, var(--teal), var(--blue), var(--teal-lt), var(--teal));
+  background-size: 300% 100%;
+  animation: shimmerBar 4s linear infinite;
+}
+@keyframes shimmerBar { 0% { background-position: 0% 50%; } 100% { background-position: 300% 50%; } }
+.auth-card:hover { box-shadow: 0 6px 12px rgba(0,80,60,0.05), 0 28px 72px rgba(0,100,80,0.13), 0 0 0 1px rgba(0,180,154,0.12), inset 0 1px 0 rgba(255,255,255,0.9); transform: translateY(-2px); }
+
+.tab-bar { display: grid; grid-template-columns: 1fr 1fr; background: rgba(240,248,251,0.8); border-radius: 11px; padding: 4px; margin-bottom: 30px; border: 1px solid var(--border); }
+.tab-btn { border: none; background: transparent; font-family: var(--font); font-size: 13px; font-weight: 700; color: var(--text-lite); padding: 10px 0; border-radius: 8px; cursor: pointer; transition: all 0.22s; letter-spacing: 0.02em; }
+.tab-btn.active { background: var(--white); color: var(--teal); box-shadow: 0 2px 10px rgba(0,0,0,0.07), 0 0 0 1px var(--border); }
+.tab-btn:hover:not(.active) { color: var(--text-mid); background: rgba(255,255,255,0.5); }
+
+.form-panel { display: none; animation: formIn 0.28s ease; }
+.form-panel.active { display: block; }
+@keyframes formIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+.form-title { font-size: 21px; font-weight: 800; color: var(--text-dark); margin-bottom: 5px; }
+.form-sub   { font-size: 13px; color: var(--text-mid); margin-bottom: 24px; line-height: 1.5; }
+
+/* ── Supabase status badge ── */
+.supabase-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 10px; font-weight: 700; color: var(--text-lite);
+  letter-spacing: 0.08em; font-family: var(--mono);
+  margin-bottom: 18px;
+}
+.supabase-badge-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--text-lite);
+  transition: background 0.3s;
+}
+.supabase-badge-dot.ready { background: var(--teal); box-shadow: 0 0 6px rgba(0,180,154,0.5); }
+
+.welcome-banner { display: none; background: linear-gradient(135deg, rgba(0,180,154,0.08), rgba(74,184,216,0.06)); border: 1px solid rgba(0,180,154,0.2); border-radius: 11px; padding: 13px 16px; margin-bottom: 20px; animation: formIn 0.35s ease; }
+.welcome-banner.show { display: flex; align-items: center; gap: 12px; }
+.welcome-avatar { width: 38px; height: 38px; background: linear-gradient(135deg, var(--teal), var(--blue)); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; color: white; flex-shrink: 0; box-shadow: 0 4px 12px rgba(0,180,154,0.3); }
+.welcome-name { font-size: 13px; font-weight: 700; color: var(--teal); }
+.welcome-hint { font-size: 11px; color: var(--text-mid); margin-top: 2px; }
+
+.input-group { margin-bottom: 16px; }
+.input-label { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-mid); margin-bottom: 7px; }
+.input-wrap { position: relative; }
+.input-icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--text-lite); display: flex; align-items: center; pointer-events: none; transition: color 0.2s; }
+.inp { width: 100%; background: rgba(240,248,251,0.7); border: 1.5px solid var(--border); border-radius: 10px; padding: 12px 13px 12px 40px; font-family: var(--font); font-size: 14px; font-weight: 500; color: var(--text-dark); transition: all 0.2s; outline: none; }
+.inp::placeholder { color: var(--text-lite); }
+.inp:focus { border-color: var(--teal); background: rgba(255,255,255,0.95); box-shadow: 0 0 0 3px rgba(0,180,154,0.1); }
+.input-wrap:focus-within .input-icon { color: var(--teal); }
+.input-icon-right { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); color: var(--text-lite); background: none; border: none; cursor: pointer; display: flex; align-items: center; padding: 0; transition: color 0.18s; }
+.input-icon-right:hover { color: var(--teal); }
+
+.strength-bar-wrap { margin-top: 8px; display: none; }
+.strength-bar-wrap.show { display: block; }
+.strength-bar-track { height: 3px; background: var(--border); border-radius: 3px; overflow: hidden; margin-bottom: 5px; }
+.strength-bar-fill { height: 100%; border-radius: 3px; width: 0%; transition: width 0.3s, background 0.3s; }
+.strength-label { font-size: 10px; color: var(--text-lite); font-weight: 600; }
+
+.remember-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+.remember-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.remember-check input[type="checkbox"] { appearance: none; width: 16px; height: 16px; border: 1.5px solid var(--border); border-radius: 4px; background: var(--white); cursor: pointer; transition: all 0.15s; flex-shrink: 0; position: relative; }
+.remember-check input[type="checkbox"]:checked { background: var(--teal); border-color: var(--teal); box-shadow: 0 0 8px rgba(0,180,154,0.25); }
+.remember-check input[type="checkbox"]:checked::after { content: ''; position: absolute; left: 3px; top: 1px; width: 7px; height: 4px; border-left: 2px solid white; border-bottom: 2px solid white; transform: rotate(-45deg); }
+.remember-check span { font-size: 12.5px; font-weight: 600; color: var(--text-mid); }
+
+
+.submit-btn { width: 100%; background: linear-gradient(135deg, var(--teal), var(--blue-dim)); border: none; border-radius: 11px; padding: 14px; font-family: var(--font); font-size: 14.5px; font-weight: 800; color: white; cursor: pointer; letter-spacing: 0.04em; transition: all 0.22s; box-shadow: 0 6px 22px rgba(0,180,154,0.3), 0 2px 6px rgba(0,0,0,0.06); position: relative; overflow: hidden; margin-bottom: 20px; }
+.submit-btn::after { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(255,255,255,0.16), transparent); pointer-events: none; }
+.submit-btn:hover { transform: translateY(-1px); box-shadow: 0 10px 30px rgba(0,180,154,0.4), 0 3px 8px rgba(0,0,0,0.08); }
+.submit-btn:active { transform: translateY(0); }
+.submit-btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.submit-btn .btn-spinner { display: none; width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,0.35); border-top-color: white; border-radius: 50%; animation: spin 0.7s linear infinite; margin: 0 auto; }
+.submit-btn.loading .btn-label { display: none; }
+.submit-btn.loading .btn-spinner { display: block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.form-msg { display: none; border-radius: 9px; padding: 11px 14px; font-size: 12.5px; font-weight: 600; margin-bottom: 16px; animation: formIn 0.28s ease; }
+.form-msg.show { display: flex; align-items: center; gap: 8px; }
+.form-msg.error   { background: rgba(231,76,60,0.07);  border: 1px solid rgba(231,76,60,0.2);  color: #c0392b; }
+.form-msg.success { background: rgba(0,180,154,0.09);  border: 1px solid rgba(0,180,154,0.22); color: var(--teal-dim); }
+.form-msg.info    { background: rgba(74,184,216,0.08); border: 1px solid rgba(74,184,216,0.22); color: var(--blue-dim); }
+
+.switch-link { text-align: center; font-size: 12.5px; color: var(--text-mid); font-weight: 600; }
+.switch-link a { color: var(--teal); text-decoration: none; font-weight: 700; cursor: pointer; transition: color 0.15s; }
+.switch-link a:hover { color: var(--blue); }
+.terms-note { text-align: center; font-size: 11px; color: var(--text-lite); line-height: 1.6; margin-top: 14px; }
+.terms-note a { color: var(--text-mid); text-decoration: underline; }
+
+/* Email confirm info box */
+.confirm-box {
+  background: linear-gradient(135deg, rgba(74,184,216,0.08), rgba(0,180,154,0.06));
+  border: 1px solid rgba(74,184,216,0.25);
+  border-radius: 12px;
+  padding: 20px;
+  text-align: center;
+  margin-top: 8px;
+}
+.confirm-box-icon { font-size: 36px; margin-bottom: 10px; }
+.confirm-box-title { font-size: 15px; font-weight: 800; color: var(--text-dark); margin-bottom: 6px; }
+.confirm-box-msg { font-size: 12.5px; color: var(--text-mid); line-height: 1.6; }
+.confirm-box-email { font-weight: 700; color: var(--teal); }
+
+.live-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; color: var(--teal); letter-spacing: 0.1em; font-family: var(--mono); }
+.live-dot::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 8px rgba(0,180,154,0.55); animation: livePulse 1.5s ease-in-out infinite; }
+@keyframes livePulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.78); } }
+
+.auth-footer { margin-top: 22px; display: flex; align-items: center; justify-content: space-between; }
+
+/* Config notice */
+.config-notice {
+  background: rgba(245,166,35,0.08);
+  border: 1px solid rgba(245,166,35,0.25);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 11.5px;
+  color: #8a6a00;
+  margin-bottom: 18px;
+  display: none;
+}
+.config-notice.show { display: block; }
+.config-notice strong { font-weight: 700; }
+
+@media (max-width: 860px) {
+  .page-inner { flex-direction: column; }
+  .left-panel, .panel-divider { display: none; }
+  .right-panel { padding: 40px 24px; width: 100%; }
+  .auth-card { padding: 32px 24px; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<div class="page">
+<div class="page-inner">
+
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M17 8C8 10 5.9 16.17 3.82 19.17L2 22l3-1c4 1.5 8.5-1 10-5 2-5 3-8 8-8"/>
+          <path d="M5 19c2-4 4-8 12-10"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">WAMS</div>
+        <div class="brand-sub">Air Quality Monitoring</div>
+      </div>
+    </div>
+    <h1 class="left-headline">Monitor Air Quality<br/><span class="accent">in Real-Time</span></h1>
+    <p class="left-desc">Access live sensor data from your ESP32 devices, receive instant alerts when pollution spikes, and explore historical air quality trends — all from one clean dashboard.</p>
+    <div class="feature-list">
+      <div class="feature-item"><div class="feature-dot teal">📡</div>Live WebSocket data from ESP32 sensors</div>
+      <div class="feature-item"><div class="feature-dot blue">🔔</div>Instant alerts for hazardous air quality</div>
+      <div class="feature-item"><div class="feature-dot orange">📊</div>7-day history, comparison &amp; CSV export</div>
+    </div>
+    <div class="stats-strip">
+      <div class="stat-item"><div class="stat-num">2</div><div class="stat-desc">ESP32 SENSORS</div></div>
+      <div class="stat-item"><div class="stat-num">24/7</div><div class="stat-desc">MONITORING</div></div>
+      <div class="stat-item"><div class="stat-num">5</div><div class="stat-desc">QUALITY LEVELS</div></div>
+    </div>
+  </div>
+
+  <div class="panel-divider"></div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div class="auth-card">
+      <div class="tab-bar">
+        <button class="tab-btn active" id="tab-login">Sign In</button>
+        <button class="tab-btn" id="tab-signup">Create Account</button>
+      </div>
+
+      <!-- ⚠️ Config notice (shown if Supabase keys not set) -->
+      <div class="config-notice" id="config-notice">
+        ⚠️ <strong>Setup required:</strong> Open this file and add your Supabase URL and anon key at the top of the script section.
+      </div>
+
+      <!-- ── LOGIN PANEL ── -->
+      <div class="form-panel active" id="panel-login">
+        <div class="supabase-badge">
+          <span class="supabase-badge-dot" id="sb-dot"></span>
+          <span id="sb-label">SUPABASE AUTH</span>
+        </div>
+        <div class="welcome-banner" id="welcome-banner">
+          <div class="welcome-avatar" id="welcome-avatar">?</div>
+          <div>
+            <div class="welcome-name" id="welcome-name">Welcome back!</div>
+            <div class="welcome-hint">Session restored — click Sign In to continue</div>
+          </div>
+        </div>
+        <div class="form-title">Welcome back</div>
+        <div class="form-sub">Sign in to your WAMS dashboard</div>
+        <div class="form-msg" id="login-msg"></div>
+        <div class="input-group">
+          <label class="input-label">Email Address</label>
+          <div class="input-wrap">
+            <span class="input-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></span>
+            <input class="inp" type="email" id="login-email" placeholder="you@example.com" autocomplete="email"/>
+          </div>
+        </div>
+        <div class="input-group">
+          <label class="input-label">Password</label>
+          <div class="input-wrap">
+            <span class="input-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+            <input class="inp" type="password" id="login-password" placeholder="Enter your password" autocomplete="current-password"/>
+            <button class="input-icon-right" type="button" id="toggle-login-pwd"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          </div>
+        </div>
+        <div class="remember-row">
+          <label class="remember-check"><input type="checkbox" id="remember-me" checked/><span>Remember me</span></label>
+        </div>
+        <button class="submit-btn" id="login-btn">
+          <span class="btn-label">Sign In to Dashboard</span>
+          <div class="btn-spinner"></div>
+        </button>
+        <div class="switch-link">Don't have an account? <a id="go-signup">Create one free</a></div>
+      </div>
+
+      <!-- ── SIGNUP PANEL ── -->
+      <div class="form-panel" id="panel-signup">
+        <div class="form-title">Create account</div>
+        <div class="form-sub">Start monitoring air quality today</div>
+        <div class="form-msg" id="signup-msg"></div>
+
+        <!-- Email confirmation success box (hidden by default) -->
+        <div class="confirm-box" id="confirm-box" style="display:none;">
+          <div class="confirm-box-icon">📬</div>
+          <div class="confirm-box-title">Check your email!</div>
+          <div class="confirm-box-msg">
+            We sent a confirmation link to<br/>
+            <span class="confirm-box-email" id="confirm-email"></span><br/><br/>
+            Click the link in your email to activate your account, then sign in here.
+          </div>
+        </div>
+
+        <div id="signup-fields">
+          <div class="input-group">
+            <label class="input-label">Full Name</label>
+            <div class="input-wrap">
+              <span class="input-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+              <input class="inp" type="text" id="signup-name" placeholder="Your full name" autocomplete="name"/>
+            </div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Email Address</label>
+            <div class="input-wrap">
+              <span class="input-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></span>
+              <input class="inp" type="email" id="signup-email" placeholder="you@example.com" autocomplete="email"/>
+            </div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Password</label>
+            <div class="input-wrap">
+              <span class="input-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+              <input class="inp" type="password" id="signup-password" placeholder="Create a strong password" autocomplete="new-password"/>
+              <button class="input-icon-right" type="button" id="toggle-signup-pwd"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+            </div>
+            <div class="strength-bar-wrap" id="strength-wrap">
+              <div class="strength-bar-track"><div class="strength-bar-fill" id="strength-fill"></div></div>
+              <div class="strength-label" id="strength-label">Strength: —</div>
+            </div>
+          </div>
+          <div class="input-group" style="margin-bottom:22px;">
+            <label class="input-label">Confirm Password</label>
+            <div class="input-wrap">
+              <span class="input-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+              <input class="inp" type="password" id="signup-confirm" placeholder="Repeat your password" autocomplete="new-password"/>
+              <button class="input-icon-right" type="button" id="toggle-confirm-pwd"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+            </div>
+          </div>
+          <button class="submit-btn" id="signup-btn">
+            <span class="btn-label">Create Account</span>
+            <div class="btn-spinner"></div>
+          </button>
+          <div class="switch-link">Already have an account? <a id="go-login">Sign in</a></div>
+          <div class="terms-note">By creating an account you agree to WAMS<br/><a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a></div>
+        </div>
+      </div>
+
+      <div class="auth-footer">
+        <span class="live-dot">SYSTEM ONLINE</span>
+        <span style="font-size:10.5px;color:var(--text-lite);font-family:var(--mono);">v2.2 · WAMS</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   ✅ STEP 1 — ADD YOUR SUPABASE CREDENTIALS HERE
+   Get these from: supabase.com → Your Project → Settings → API
+═══════════════════════════════════════════════════════ */
+const SUPABASE_URL  = 'https://zbsarlvqpqrmcgwfbkhc.supabase.co';
+const SUPABASE_ANON = 'sb_publishable_Cu6Df3hvO2ZmK9ZSQHkTjg_QIZU9pC1'; 
+
+/* ═══════════════════════════════════════════════════════
+   ✅ STEP 2 — SET YOUR DASHBOARD PAGE NAME
+   Change 'indexx.html' to the actual filename of your dashboard
+═══════════════════════════════════════════════════════ */
+const DASHBOARD_PAGE = 'indexx.html';
+
+// ── Init Supabase ──────────────────────────────────────
+let sbClient = null;  // renamed to avoid conflict with CDN global
+const sbDot   = document.getElementById('sb-dot');
+const sbLabel = document.getElementById('sb-label');
+
+function initSupabase() {
+  if (SUPABASE_URL === 'YOUR_SUPABASE_URL' || SUPABASE_ANON === 'YOUR_SUPABASE_ANON_KEY') {
+    document.getElementById('config-notice').classList.add('show');
+    sbLabel.textContent = 'NOT CONFIGURED';
+    return false;
+  }
+  try {
+    sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+    sbDot.classList.add('ready');
+    sbLabel.textContent = 'SUPABASE READY';
+    return true;
+  } catch(e) {
+    sbLabel.textContent = 'INIT ERROR';
+    return false;
+  }
+}
+
+// ── Check existing session on load ────────────────────
+async function checkSession() {
+  if (!sbClient) return;
+  const { data: { session } } = await sbClient.auth.getSession();
+  if (session && session.user) {
+    const name = session.user.user_metadata?.full_name || session.user.email;
+    const initial = name[0].toUpperCase();
+    document.getElementById('welcome-banner').classList.add('show');
+    document.getElementById('welcome-name').textContent = 'Welcome back, ' + name.split(' ')[0] + '!';
+    document.getElementById('welcome-avatar').textContent = initial;
+    document.getElementById('login-email').value = session.user.email;
+  }
+}
+
+// ── Tab switching ─────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.form-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  document.getElementById('panel-' + tab).classList.add('active');
+  hideMsg('login-msg'); hideMsg('signup-msg');
+}
+
+function showMsg(id, text, type) {
+  const el = document.getElementById(id);
+  const icon = type === 'error' ? '⚠ ' : type === 'info' ? 'ℹ ' : '✓ ';
+  el.textContent = icon + text;
+  el.className = 'form-msg ' + type + ' show';
+}
+function hideMsg(id) { document.getElementById(id).className = 'form-msg'; }
+
+function setLoading(btnId, loading) {
+  const btn = document.getElementById(btnId);
+  btn.disabled = loading;
+  loading ? btn.classList.add('loading') : btn.classList.remove('loading');
+}
+
+// ── LOGIN ─────────────────────────────────────────────
+async function handleLogin() {
+  if (!sbClient) { showMsg('login-msg', 'Supabase not configured. Add your keys to the script.', 'error'); return; }
+
+  const email    = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+
+  hideMsg('login-msg');
+  if (!email || !password) { showMsg('login-msg', 'Please fill in all fields.', 'error'); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showMsg('login-msg', 'Enter a valid email address.', 'error'); return; }
+
+  setLoading('login-btn', true);
+
+  const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+
+  setLoading('login-btn', false);
+
+  if (error) {
+    if (error.message.includes('Email not confirmed')) {
+      showMsg('login-msg', 'Please confirm your email first. Check your inbox.', 'error');
+    } else if (error.message.includes('Invalid login')) {
+      showMsg('login-msg', 'Incorrect email or password.', 'error');
+    } else {
+      showMsg('login-msg', error.message, 'error');
+    }
+    return;
+  }
+
+  showMsg('login-msg', 'Signed in! Redirecting to dashboard…', 'success');
+  setTimeout(() => { window.location.href = DASHBOARD_PAGE; }, 1000);
+}
+
+// ── SIGNUP ────────────────────────────────────────────
+async function handleSignup() {
+  if (!sbClient) { showMsg('signup-msg', 'Supabase not configured. Add your keys to the script.', 'error'); return; }
+
+  const name     = document.getElementById('signup-name').value.trim();
+  const email    = document.getElementById('signup-email').value.trim();
+  const password = document.getElementById('signup-password').value;
+  const confirm  = document.getElementById('signup-confirm').value;
+
+  hideMsg('signup-msg');
+
+  if (!name || !email || !password || !confirm) { showMsg('signup-msg', 'Please fill in all fields.', 'error'); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showMsg('signup-msg', 'Enter a valid email address.', 'error'); return; }
+  if (password.length < 6) { showMsg('signup-msg', 'Password must be at least 6 characters.', 'error'); return; }
+  if (password !== confirm) { showMsg('signup-msg', 'Passwords do not match.', 'error'); return; }
+
+  setLoading('signup-btn', true);
+
+  const { data, error } = await sbClient.auth.signUp({
+    email,
+    password,
+    options: {
+      data: { full_name: name }
+    }
+  });
+
+  setLoading('signup-btn', false);
+
+  if (error) {
+    if (error.message.includes('already registered')) {
+      showMsg('signup-msg', 'An account with this email already exists. Please sign in.', 'error');
+    } else {
+      showMsg('signup-msg', error.message, 'error');
+    }
+    return;
+  }
+
+  // If email confirmation is enabled (default in Supabase hosted)
+  if (data.user && !data.session) {
+    // Show confirmation box
+    document.getElementById('signup-fields').style.opacity = '0.3';
+    document.getElementById('signup-fields').style.pointerEvents = 'none';
+    document.getElementById('confirm-box').style.display = 'block';
+    document.getElementById('confirm-email').textContent = email;
+  } else {
+    // Email confirmation disabled — auto redirect
+    showMsg('signup-msg', 'Account created! Signing you in…', 'success');
+    setTimeout(() => { window.location.href = DASHBOARD_PAGE; }, 1100);
+  }
+}
+
+// ── PASSWORD TOGGLE ───────────────────────────────────
+function togglePwd(inputId, btn) {
+  const inp  = document.getElementById(inputId);
+  const show = inp.type === 'password';
+  inp.type   = show ? 'text' : 'password';
+  btn.innerHTML = show
+    ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`
+    : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+}
+
+// ── PASSWORD STRENGTH ─────────────────────────────────
+function checkStrength(val) {
+  const wrap = document.getElementById('strength-wrap');
+  if (!val) { wrap.classList.remove('show'); return; }
+  wrap.classList.add('show');
+  let s = 0;
+  if (val.length >= 8) s++;
+  if (/[A-Z]/.test(val)) s++;
+  if (/[0-9]/.test(val)) s++;
+  if (/[^A-Za-z0-9]/.test(val)) s++;
+  const lv = [
+    { p:'22%', c:'#e74c3c', t:'Weak'   },
+    { p:'44%', c:'#e67e22', t:'Fair'   },
+    { p:'68%', c:'#f5a623', t:'Good'   },
+    { p:'100%',c:'#00b49a', t:'Strong' },
+  ][Math.max(s - 1, 0)];
+  const fill = document.getElementById('strength-fill');
+  fill.style.width = lv.p; fill.style.background = lv.c;
+  const lbl = document.getElementById('strength-label');
+  lbl.textContent = 'Strength: ' + lv.t; lbl.style.color = lv.c;
+}
+
+// ── ENTER KEY ─────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const active = document.querySelector('.form-panel.active').id;
+  active === 'panel-login' ? handleLogin() : handleSignup();
+});
+
+// ── INIT ──────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  // Tab switching
+  document.getElementById('tab-login').addEventListener('click',  () => switchTab('login'));
+  document.getElementById('tab-signup').addEventListener('click', () => switchTab('signup'));
+  document.getElementById('go-signup').addEventListener('click',  () => switchTab('signup'));
+  document.getElementById('go-login').addEventListener('click',   () => switchTab('login'));
+
+  // Form submit buttons
+  document.getElementById('login-btn').addEventListener('click',  handleLogin);
+  document.getElementById('signup-btn').addEventListener('click', handleSignup);
+
+  // Password toggles
+  document.getElementById('toggle-login-pwd').addEventListener('click',   function(){ togglePwd('login-password',   this); });
+  document.getElementById('toggle-signup-pwd').addEventListener('click',  function(){ togglePwd('signup-password',  this); });
+  document.getElementById('toggle-confirm-pwd').addEventListener('click', function(){ togglePwd('signup-confirm',   this); });
+
+  // Password strength meter
+  document.getElementById('signup-password').addEventListener('input', e => checkStrength(e.target.value));
+
+  // Supabase init
+  if (initSupabase()) checkSession();
+});
+
+
+/* ═══════════════════════════════════════════════════════════════
+   ANIMATED ECG BACKGROUND (unchanged from original)
+═══════════════════════════════════════════════════════════════ */
+(function () {
+  const canvas = document.getElementById('bg-canvas');
+  const ctx    = canvas.getContext('2d');
+  let W, H;
+  const C = { teal:[0,180,154], blue:[74,184,216], teal2:[0,201,167], mint:[160,235,220] };
+  const rgba = ([r,g,b], a) => `rgba(${r},${g},${b},${a})`;
+
+  function makeBeatShape() {
+    return [[0.00,0.00],[0.15,0.00],[0.20,-0.06],[0.25,0.00],[0.30,0.00],[0.33,-0.12],[0.36,-1.00],[0.39,0.20],[0.42,0.00],[0.48,0.00],[0.55,-0.18],[0.62,0.00],[1.00,0.00]];
+  }
+
+  class ECGLine {
+    constructor(yFrac, opts={}) {
+      this.yFrac=yFrac; this.speed=opts.speed||1.8; this.amp=opts.amp||55; this.beatW=opts.beatW||220;
+      this.color=opts.color||C.teal; this.alpha=opts.alpha||0.55; this.lineW=opts.lineW||1.8;
+      this.shape=makeBeatShape(); this.offset=opts.offset||0; this.trailLen=Math.floor(W*0.55);
+      this.headX=opts.headStart!==undefined?opts.headStart:W*0.6; this.points=[]; this.beatPhase=this.offset; this.ripples=[];
+      this._build();
+    }
+    _build() {
+      this.points=[]; let bPhase=this.offset; const baseY=this.yFrac*H;
+      for(let i=this.trailLen;i>=0;i--){const x=this.headX-i;const y=baseY+this._sampleShape(bPhase)*this.amp;this.points.push({x,y});bPhase+=this.speed;}
+    }
+    _sampleShape(phase) {
+      const beat=phase%this.beatW; const t=beat/this.beatW; const s=this.shape;
+      for(let i=1;i<s.length;i++){if(t<=s[i][0]){const t0=s[i-1][0],t1=s[i][0];const seg=(t-t0)/(t1-t0);return s[i-1][1]+(s[i][1]-s[i-1][1])*seg;}}return 0;
+    }
+    update() {
+      const baseY=this.yFrac*H; this.beatPhase+=this.speed; this.headX+=this.speed;
+      if(this.headX>W+this.beatW)this.headX=-this.beatW;
+      const newY=baseY+this._sampleShape(this.beatPhase)*this.amp;
+      this.points.push({x:this.headX,y:newY});
+      if(this.points.length>this.trailLen+1)this.points.shift();
+      const beatPos=this.beatPhase%this.beatW;
+      if(beatPos<this.speed*1.5&&beatPos>=0)this.ripples.push({x:this.headX,y:baseY,r:0,maxR:60,alpha:0.5});
+      this.ripples=this.ripples.filter(rp=>rp.alpha>0.01);
+      for(const rp of this.ripples){rp.r+=1.6;rp.alpha*=0.91;}
+    }
+    draw() {
+      if(this.points.length<2)return;
+      const baseY=this.yFrac*H; const n=this.points.length;
+      ctx.save(); ctx.beginPath(); ctx.moveTo(this.points[0].x,baseY);
+      for(const p of this.points)ctx.lineTo(p.x,p.y);
+      ctx.lineTo(this.points[n-1].x,baseY); ctx.closePath();
+      const fg=ctx.createLinearGradient(0,baseY-this.amp,0,baseY+this.amp*0.3);
+      fg.addColorStop(0,rgba(this.color,0.07)); fg.addColorStop(1,rgba(this.color,0));
+      ctx.fillStyle=fg; ctx.fill(); ctx.restore();
+      for(let i=1;i<n;i++){const frac=i/n;const a=frac*frac*this.alpha;ctx.beginPath();ctx.moveTo(this.points[i-1].x,this.points[i-1].y);ctx.lineTo(this.points[i].x,this.points[i].y);ctx.strokeStyle=rgba(this.color,a);ctx.lineWidth=this.lineW;ctx.lineCap='round';ctx.stroke();}
+      const hx=this.points[n-1].x,hy=this.points[n-1].y;
+      for(let g=3;g>=0;g--){ctx.beginPath();ctx.arc(hx,hy,3+g*4,0,Math.PI*2);ctx.fillStyle=rgba(this.color,0.06-g*0.012);ctx.fill();}
+      ctx.beginPath();ctx.arc(hx,hy,3,0,Math.PI*2);ctx.fillStyle=rgba(this.color,0.95);ctx.fill();
+      ctx.beginPath();ctx.arc(hx,hy,1.2,0,Math.PI*2);ctx.fillStyle='rgba(255,255,255,0.9)';ctx.fill();
+      for(const rp of this.ripples){ctx.beginPath();ctx.arc(rp.x,rp.y,rp.r,0,Math.PI*2);ctx.strokeStyle=rgba(this.color,rp.alpha*0.4);ctx.lineWidth=1;ctx.stroke();}
+    }
+  }
+
+  function drawGrid() {
+    ctx.save();
+    for(let i=0;i<=Math.floor(H/60)+1;i++){ctx.beginPath();ctx.moveTo(0,i*60);ctx.lineTo(W,i*60);ctx.strokeStyle='rgba(0,180,154,0.045)';ctx.lineWidth=1;ctx.stroke();}
+    for(let j=0;j<=Math.floor(W/60)+1;j++){ctx.beginPath();ctx.moveTo(j*60,0);ctx.lineTo(j*60,H);ctx.strokeStyle='rgba(0,180,154,0.03)';ctx.lineWidth=1;ctx.stroke();}
+    ctx.restore();
+  }
+
+  let scanX=0;
+  function drawScanSweep(){
+    scanX=(scanX+0.4)%W; const sw=80;
+    const sg=ctx.createLinearGradient(scanX-sw,0,scanX+20,0);
+    sg.addColorStop(0,'rgba(0,180,154,0)'); sg.addColorStop(0.6,'rgba(0,180,154,0.025)'); sg.addColorStop(1,'rgba(0,180,154,0)');
+    ctx.fillStyle=sg; ctx.fillRect(scanX-sw,0,sw+20,H);
+  }
+
+  let particles=[];
+  function makeParticles(){
+    particles=[];const n=Math.floor((W*H)/18000);
+    for(let i=0;i<n;i++){const col=Math.random()>0.5?C.teal:C.blue;particles.push({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-0.5)*0.12,vy:-0.1-Math.random()*0.2,r:0.8+Math.random()*1.5,a:0.05+Math.random()*0.14,col,wb:Math.random()*Math.PI*2,wbs:0.01+Math.random()*0.025});}
+  }
+  function updateParticles(){
+    for(const p of particles){p.wb+=p.wbs;p.x+=p.vx+Math.sin(p.wb)*0.18;p.y+=p.vy;if(p.y<-6){p.y=H+4;p.x=Math.random()*W;}ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=rgba(p.col,p.a);ctx.fill();}
+  }
+
+  let lines=[];
+  function buildLines(){
+    lines=[
+      new ECGLine(0.38,{speed:2.0,amp:70,beatW:240,color:C.teal,alpha:0.65,lineW:2.2,offset:0,headStart:W*0.55}),
+      new ECGLine(0.18,{speed:1.4,amp:38,beatW:200,color:C.teal2,alpha:0.35,lineW:1.2,offset:80,headStart:W*0.35}),
+      new ECGLine(0.58,{speed:1.7,amp:45,beatW:260,color:C.blue,alpha:0.38,lineW:1.4,offset:140,headStart:W*0.7}),
+      new ECGLine(0.72,{speed:1.1,amp:22,beatW:180,color:C.teal,alpha:0.18,lineW:0.9,offset:55,headStart:W*0.25}),
+      new ECGLine(0.85,{speed:0.9,amp:18,beatW:210,color:C.blue,alpha:0.15,lineW:0.8,offset:200,headStart:W*0.8}),
+      new ECGLine(0.08,{speed:1.3,amp:26,beatW:195,color:C.blue,alpha:0.20,lineW:1.0,offset:30,headStart:W*0.45}),
+      new ECGLine(0.94,{speed:1.0,amp:14,beatW:170,color:C.teal2,alpha:0.12,lineW:0.7,offset:110,headStart:W*0.6}),
+    ];
+  }
+
+  function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight;buildLines();makeParticles();}
+  window.addEventListener('resize',()=>resize());
+  resize();
+
+  function loop(){
+    requestAnimationFrame(loop);
+    const bg=ctx.createLinearGradient(0,0,W,H);
+    bg.addColorStop(0,'#e8f8f4'); bg.addColorStop(0.5,'#f4fafd'); bg.addColorStop(1,'#e6f3fa');
+    ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+    drawGrid(); drawScanSweep();
+    for(const ln of lines){ln.update();ln.draw();}
+    updateParticles();
+    const vig=ctx.createRadialGradient(W/2,H/2,H*0.3,W/2,H/2,H*0.85);
+    vig.addColorStop(0,'rgba(240,248,251,0)'); vig.addColorStop(1,'rgba(230,243,250,0.38)');
+    ctx.fillStyle=vig; ctx.fillRect(0,0,W,H);
+  }
+  loop();
+})();
+</script>
+</body>
+</html>

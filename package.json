@@ -1,0 +1,17 @@
+{
+  "name": "wams",
+  "version": "1.0.0",
+  "description": "**Wireless Air Monitoring System** - Complete IoT air quality monitoring with separated backend and frontend architecture.",
+  "main": "server.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "ws": "^8.19.0"
+  }
+}

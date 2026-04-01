@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>WAMS – Air Quality Monitoring with Alerts</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+/* Base styles (keeping original design) */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #eef6f8; --white: #ffffff; --border: #e2ecf0;
+  --text-dark: #1a2533; --text-mid: #5a6a7a; --text-lite: #9aaabb;
+  --teal: #00c9a7; --teal-btn: #00bfa5; --orange: #f5a623; --blue-icon: #4ab8d8;
+  --red: #e74c3c; --red-dark: #c0392b;
+  --font: 'Nunito', sans-serif;
+}
+
+html, body { font-family: var(--font); background: var(--bg); color: var(--text-dark); min-height: 100vh; }
+
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: 0;
+  background: radial-gradient(ellipse 55% 55% at 5% 50%, rgba(0,200,168,0.13) 0%, transparent 65%),
+              radial-gradient(ellipse 45% 50% at 95% 55%, rgba(100,210,200,0.10) 0%, transparent 65%),
+              radial-gradient(ellipse 30% 35% at 50% 95%, rgba(120,220,210,0.08) 0%, transparent 60%);
+  pointer-events: none;
+}
+body { position: relative; z-index: 1; }
+
+/* NAVBAR */
+.navbar {
+  background: rgba(255,255,255,0.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border);
+  height: 58px; display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+  position: sticky; top: 0; z-index: 100;
+}
+.nav-brand { display: flex; align-items: center; gap: 10px; }
+.nav-brand-icon { color: var(--blue-icon); display: flex; align-items: center; }
+.nav-brand-icon svg { width: 26px; height: 26px; }
+.nav-brand-title { font-size: 15px; font-weight: 800; letter-spacing: 0.06em; color: var(--text-dark); display: block; line-height: 1.1; }
+.nav-brand-sub { font-size: 9px; font-weight: 600; letter-spacing: 0.13em; color: var(--text-lite); text-transform: uppercase; display: block; }
+.nav-right { display: flex; align-items: center; gap: 8px; }
+.nav-device { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--text-mid); }
+.nav-device-dot { width: 10px; height: 10px; background: var(--teal); transform: rotate(45deg); border-radius: 2px; display: inline-block; transition: background 0.3s; }
+.nav-device[data-offline] .nav-device-dot { background: var(--text-lite); }
+.nav-settings-btn, .nav-history-btn {
+  border: 1px solid #d0dde5; background: var(--white); border-radius: 6px; padding: 5px 14px;
+  font-family: var(--font); font-size: 12px; font-weight: 600; color: var(--text-mid);
+  cursor: pointer; transition: all 0.15s;
+}
+.nav-settings-btn:hover, .nav-history-btn:hover { background: #f5f8fa; border-color: #b0c8d4; }
+.nav-history-btn { background: linear-gradient(135deg, #4ab8d8, #00c9a7); color: white; border: none; }
+.nav-history-btn:hover { opacity: 0.9; }
+
+/* ALERT BELL ICON (NEW) */
+.nav-alert-btn {
+  position: relative;
+  border: 1px solid #d0dde5; background: var(--white); border-radius: 6px;
+  padding: 5px 12px; cursor: pointer; transition: all 0.15s;
+  display: flex; align-items: center; gap: 5px;
+  font-size: 12px; font-weight: 600; color: var(--text-mid);
+}
+.nav-alert-btn:hover { background: #f5f8fa; }
+.nav-alert-btn.has-alerts { border-color: var(--red); color: var(--red); animation: bellShake 0.5s ease; }
+.alert-badge {
+  position: absolute; top: -4px; right: -4px;
+  background: var(--red); color: white;
+  border-radius: 10px; padding: 2px 6px;
+  font-size: 9px; font-weight: 700;
+  box-shadow: 0 2px 6px rgba(231,76,60,0.4);
+}
+@keyframes bellShake {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-10deg); }
+  75% { transform: rotate(10deg); }
+}
+
+/* PAGE */
+.page { max-width: 1060px; margin: 0 auto; padding: 24px 20px 40px; }
+
+/* ALERT BANNER (NEW) */
+.alert-banner {
+  background: linear-gradient(135deg, #e74c3c, #c0392b);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 18px;
+  color: white;
+  box-shadow: 0 4px 16px rgba(231,76,60,0.3);
+  display: none;
+  animation: slideDown 0.4s ease;
+  border: 2px solid rgba(255,255,255,0.3);
+}
+.alert-banner.show { display: block; }
+.alert-banner.danger {
+  background: linear-gradient(135deg, #c0392b, #8b0000);
+  animation: slideDown 0.4s ease, dangerFlash 1.5s ease-in-out infinite;
+  box-shadow: 0 6px 24px rgba(192,57,43,0.5);
+  border: 3px solid #ff0000;
+}
+@keyframes slideDown {
+  from { transform: translateY(-20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes dangerFlash {
+  0%, 100% { box-shadow: 0 6px 24px rgba(192,57,43,0.5); }
+  50% { box-shadow: 0 6px 30px rgba(255,0,0,0.8), 0 0 40px rgba(255,0,0,0.4); }
+}
+.alert-banner-header {
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 10px;
+}
+.alert-banner-icon {
+  font-size: 32px;
+  animation: pulse 1.5s ease infinite;
+}
+.alert-banner.danger .alert-banner-icon {
+  font-size: 36px;
+  animation: urgentPulse 0.8s ease infinite;
+}
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+@keyframes urgentPulse {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  25% { transform: scale(1.15) rotate(-5deg); }
+  75% { transform: scale(1.15) rotate(5deg); }
+}
+.alert-banner-title {
+  font-size: 16px; font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.alert-banner.danger .alert-banner-title {
+  font-size: 18px;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+  animation: textGlow 1.5s ease-in-out infinite;
+}
+@keyframes textGlow {
+  0%, 100% { text-shadow: 0 2px 4px rgba(0,0,0,0.3); }
+  50% { text-shadow: 0 2px 8px rgba(255,255,255,0.5), 0 0 20px rgba(255,255,255,0.3); }
+}
+.alert-banner-body {
+  font-size: 13px; line-height: 1.6;
+  margin-left: 44px;
+}
+.alert-banner.danger .alert-banner-body {
+  font-size: 14px;
+  font-weight: 600;
+}
+.alert-banner-body strong { font-weight: 700; }
+.alert-close-btn {
+  background: rgba(255,255,255,0.2);
+  border: none; color: white;
+  border-radius: 6px; padding: 6px 12px;
+  font-size: 11px; font-weight: 700;
+  cursor: pointer; margin-left: 44px; margin-top: 8px;
+  transition: background 0.2s;
+}
+.alert-close-btn:hover { background: rgba(255,255,255,0.3); }
+.alert-banner.danger .alert-close-btn {
+  background: rgba(255,255,255,0.25);
+  border: 1px solid rgba(255,255,255,0.4);
+}
+.alert-banner.danger .alert-close-btn:hover {
+  background: rgba(255,255,255,0.35);
+}
+
+/* SENSOR CARDS */
+.sensor-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+.sensor-card { background: var(--white); border-radius: 16px; border: 1px solid var(--border); padding: 22px 24px 18px; box-shadow: 0 2px 12px rgba(0,0,0,0.05); position: relative; }
+.sensor-card.danger { border: 2px solid var(--red); animation: dangerPulse 2s ease infinite; }
+@keyframes dangerPulse {
+  0%, 100% { box-shadow: 0 2px 12px rgba(0,0,0,0.05); }
+  50% { box-shadow: 0 0 20px rgba(231,76,60,0.4); }
+}
+
+/* DANGER WARNING ICON ON CARD */
+.danger-icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 120px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 10;
+  transition: opacity 0.3s ease;
+  text-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  animation: dangerIconPulse 1.5s ease-in-out infinite;
+}
+.sensor-card.danger .danger-icon {
+  opacity: 0.15;
+}
+.sensor-card.hazard .danger-icon {
+  opacity: 0.25;
+  font-size: 140px;
+}
+@keyframes dangerIconPulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); }
+  50% { transform: translate(-50%, -50%) scale(1.05); }
+}
+.card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+.card-loc-label { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: var(--text-lite); text-transform: uppercase; margin-bottom: 2px; }
+.card-loc-name { font-size: 17px; font-weight: 800; color: var(--text-dark); letter-spacing: 0.01em; }
+.quality-pill { border-radius: 6px; padding: 4px 12px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; border: 1.5px solid; white-space: nowrap; transition: all 0.4s; }
+.quality-pill.good { color: var(--teal); border-color: var(--teal); background: rgba(0,201,167,0.08); }
+.quality-pill.moderate { color: var(--orange); border-color: var(--orange); background: rgba(245,166,35,0.08); }
+.quality-pill.poor { color: #f06c3a; border-color: #f06c3a; background: rgba(240,108,58,0.08); }
+.quality-pill.unhealthy { color: #d63b3b; border-color: #d63b3b; background: rgba(214,59,59,0.08); }
+.quality-pill.hazardous { color: #8b0000; border-color: #8b0000; background: rgba(139,0,0,0.08); }
+.quality-pill.offline { color: var(--text-lite); border-color: var(--border); background: transparent; }
+.card-ppm-label { font-size: 12px; font-weight: 500; color: var(--text-mid); margin-bottom: 2px; }
+.card-ppm-value { font-size: 52px; font-weight: 700; line-height: 1; color: var(--teal); transition: color 0.4s; margin-bottom: 2px; letter-spacing: -0.5px; }
+.card-ppm-value.moderate { color: var(--orange); }
+.card-ppm-value.poor { color: #f06c3a; }
+.card-ppm-value.unhealthy { color: #d63b3b; }
+.card-ppm-value.hazardous { color: #8b0000; }
+.card-ppm-value.offline { color: var(--text-lite); }
+.card-ppm-unit { font-size: 11px; font-weight: 500; color: var(--text-lite); margin-bottom: 16px; }
+.card-progress-track { height: 4px; background: #e8f4f8; border-radius: 2px; margin-bottom: 10px; overflow: hidden; }
+.card-progress-fill { height: 100%; border-radius: 2px; background: linear-gradient(90deg, #00c9a7, #4ab8d8); transition: width 0.9s cubic-bezier(0.4,0,0.2,1); width: 0%; }
+.card-progress-fill.moderate { background: linear-gradient(90deg, var(--orange), #f5c842); }
+.card-progress-fill.poor { background: linear-gradient(90deg, #f06c3a, #f5a623); }
+.card-progress-fill.unhealthy { background: linear-gradient(90deg, #d63b3b, #f06c3a); }
+.card-progress-fill.hazardous { background: linear-gradient(90deg, #8b0000, #d63b3b); }
+.card-updated { font-size: 11px; color: var(--text-lite); font-weight: 500; }
+
+/* BOTTOM GRID */
+.bottom-grid { display: grid; grid-template-columns: 1fr 300px; gap: 18px; margin-bottom: 18px; }
+
+/* COMPARISON PANEL */
+.comparison-panel { background: var(--white); border-radius: 16px; border: 1px solid var(--border); padding: 20px 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.05); }
+.panel-title { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: var(--text-dark); margin-bottom: 18px; }
+.panel-title svg { color: var(--teal); }
+.comp-cols { display: grid; grid-template-columns: 1fr 1fr 1fr; margin-bottom: 14px; position: relative; }
+.comp-col { text-align: center; }
+.comp-device-name { font-size: 11px; font-weight: 600; color: var(--text-lite); margin-bottom: 4px; letter-spacing: 0.03em; }
+.comp-big { font-size: 28px; font-weight: 700; line-height: 1; color: var(--teal); transition: color 0.4s; }
+.comp-big.moderate { color: var(--orange); }
+.comp-big.poor { color: #f06c3a; }
+.comp-big.unhealthy { color: #d63b3b; }
+.comp-diff-label { color: var(--text-mid) !important; font-size: 11px !important; }
+.comp-diff-big { font-size: 28px; font-weight: 700; color: var(--text-mid); line-height: 1; }
+.comp-diff-pct { font-size: 12px; font-weight: 600; color: var(--text-lite); margin-top: 2px; }
+.comp-divider-line { height: 2px; background: linear-gradient(90deg, transparent 5%, var(--orange) 30%, var(--orange) 70%, transparent 95%); border-radius: 1px; margin-bottom: 10px; opacity: 0.7; }
+.comp-higher-row { text-align: center; margin-bottom: 12px; font-size: 12px; font-weight: 600; color: var(--text-mid); }
+.comp-higher-row span { display: inline-flex; align-items: center; gap: 4px; }
+.comp-interp { background: #f5f9fb; border: 1px solid #dde8ed; border-radius: 8px; padding: 9px 14px; font-size: 11.5px; color: var(--text-mid); line-height: 1.5; }
+.comp-interp strong { font-weight: 700; color: var(--text-dark); }
+
+/* WEATHER PANEL */
+.weather-panel { background: linear-gradient(145deg, rgba(255,255,255,0.85), rgba(220,240,248,0.6)); border-radius: 16px; border: 1px solid var(--border); padding: 20px 22px; box-shadow: 0 2px 12px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 0; }
+.weather-placeholder { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 10px 0 16px; color: var(--text-mid); font-size: 12.5px; font-weight: 500; text-align: center; line-height: 1.5; }
+.weather-setup-btn { background: linear-gradient(135deg, #4ab8d8, #00c9a7); color: white; border: none; border-radius: 20px; padding: 8px 24px; font-family: var(--font); font-size: 13px; font-weight: 700; cursor: pointer; transition: opacity 0.2s, transform 0.2s; box-shadow: 0 3px 10px rgba(74,184,216,0.35); }
+.weather-setup-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+.weather-loaded { display: none; flex-direction: column; gap: 12px; flex: 1; }
+.weather-main-row { display: flex; align-items: center; gap: 14px; }
+.weather-emoji { font-size: 36px; line-height: 1; }
+.weather-temp-big { font-size: 36px; font-weight: 700; color: var(--text-dark); line-height: 1; }
+.weather-desc-text { font-size: 12px; color: var(--text-mid); text-transform: capitalize; margin-top: 2px; }
+.weather-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.weather-stat-label { font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; color: var(--text-lite); text-transform: uppercase; }
+.weather-stat-val { font-size: 13px; font-weight: 700; color: var(--text-dark); }
+.weather-updated-row { font-size: 10px; color: var(--text-lite); text-align: center; margin-top: 4px; }
+
+/* REFERENCE SECTION */
+.reference-section { background: var(--white); border-radius: 16px; border: 1px solid var(--border); padding: 20px 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.05); }
+.ref-title { font-size: 13px; font-weight: 700; color: var(--text-dark); margin-bottom: 16px; display: flex; align-items: center; gap: 7px; }
+.ref-title svg { color: var(--blue-icon); }
+.ref-dots-row { display: flex; gap: 32px; align-items: center; flex-wrap: wrap; }
+.ref-dot-item { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--text-mid); }
+.ref-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.ref-dot.good { background: #00c9a7; }
+.ref-dot.moderate { background: var(--orange); }
+.ref-dot.poor { background: #f06c3a; }
+.ref-dot.unhealthy { background: #d63b3b; }
+.ref-dot.hazardous { background: #8b0000; }
+
+/* MODALS */
+.modal-backdrop { position: fixed; inset: 0; z-index: 500; background: rgba(20,30,40,0.35); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; }
+.modal-backdrop.open { display: flex; }
+.modal-box { background: var(--white); border-radius: 18px; width: 900px; max-width: 95vw; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.18); padding: 28px; }
+.modal-box.small-modal { width: 480px; }
+.modal-box.alert-modal { width: 600px; }
+.modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+.modal-head h2 { font-size: 17px; font-weight: 800; }
+.modal-close-btn { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border); background: none; cursor: pointer; font-size: 14px; color: var(--text-mid); display: flex; align-items: center; justify-content: center; }
+.modal-section { margin-bottom: 22px; }
+.modal-section h3 { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.modal-hint { font-size: 12px; color: var(--text-mid); line-height: 1.5; margin-bottom: 12px; }
+.modal-hint a { color: var(--teal); text-decoration: none; }
+.modal-field { margin-bottom: 10px; }
+.modal-field label { display: block; font-size: 11px; font-weight: 700; color: var(--text-mid); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 5px; }
+.modal-field input, .modal-field select { width: 100%; padding: 9px 12px; border: 1.5px solid var(--border); border-radius: 8px; font-family: var(--font); font-size: 13px; outline: none; color: var(--text-dark); background: #f8fbfc; transition: border-color 0.2s; }
+.modal-field input:focus, .modal-field select:focus { border-color: var(--teal); }
+.modal-apply-btn { padding: 9px 20px; background: var(--teal); color: white; border: none; border-radius: 8px; font-family: var(--font); font-size: 13px; font-weight: 700; cursor: pointer; transition: background 0.2s; }
+.modal-apply-btn:hover { background: #00b396; }
+.status-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-mid); margin-top: 8px; }
+.status-dot-sm { width: 8px; height: 8px; border-radius: 50%; background: var(--text-lite); transition: background 0.3s; }
+.status-dot-sm.connected { background: var(--teal); box-shadow: 0 0 5px var(--teal); }
+
+/* ALERTS MODAL (NEW) */
+.alert-list { max-height: 400px; overflow-y: auto; }
+.alert-item {
+  background: #f8fbfc;
+  border-left: 4px solid var(--red);
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+.alert-item.warning { border-left-color: var(--orange); }
+.alert-item.info { border-left-color: var(--blue-icon); }
+.alert-item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.alert-item-level {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+.alert-item-level.danger { background: #ffe5e5; color: var(--red); }
+.alert-item-level.warning { background: #fff4e5; color: var(--orange); }
+.alert-item-level.info { background: #e5f4ff; color: var(--blue-icon); }
+.alert-item-time {
+  font-size: 11px;
+  color: var(--text-lite);
+}
+.alert-item-device {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-dark);
+  margin-bottom: 6px;
+}
+.alert-item-msg {
+  font-size: 12px;
+  color: var(--text-mid);
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+.alert-item-precautions {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px;
+  margin-top: 8px;
+}
+.alert-item-precautions-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-dark);
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.alert-item-precautions ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.alert-item-precautions li {
+  font-size: 11px;
+  color: var(--text-mid);
+  padding: 3px 0;
+  padding-left: 16px;
+  position: relative;
+}
+.alert-item-precautions li::before {
+  content: '✓';
+  position: absolute;
+  left: 0;
+  color: var(--teal);
+  font-weight: 700;
+}
+
+/* CHART CONTROLS */
+.chart-container { height: 350px; margin: 20px 0; position: relative; }
+.chart-controls { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.chart-controls button { padding: 8px 16px; background: var(--white); border: 1.5px solid var(--border); border-radius: 8px; font-family: var(--font); font-size: 12px; font-weight: 600; color: var(--text-mid); cursor: pointer; transition: all 0.2s; }
+.chart-controls button:hover { background: #f5f8fa; border-color: var(--teal); }
+.chart-controls button.active { background: var(--teal); color: white; border-color: var(--teal); }
+.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 18px 0; }
+.stat-box { background: #f8fbfc; border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; }
+.stat-box-label { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: var(--text-lite); text-transform: uppercase; margin-bottom: 6px; }
+.stat-box-value { font-size: 22px; font-weight: 700; color: var(--text-dark); }
+.stat-box-sub { font-size: 11px; color: var(--text-mid); margin-top: 2px; }
+.export-btn { background: linear-gradient(135deg, #4ab8d8, #00c9a7); color: white; border: none; padding: 9px 20px; border-radius: 8px; font-family: var(--font); font-size: 13px; font-weight: 700; cursor: pointer; transition: opacity 0.2s; }
+.export-btn:hover { opacity: 0.9; }
+
+/* TOAST */
+#toast-wrap { position: fixed; bottom: 20px; right: 20px; z-index: 999; display: flex; flex-direction: column; gap: 8px; }
+.toast-item { background: #1a2533; color: #fff; padding: 11px 18px; border-radius: 10px; font-size: 13px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,0.2); display: flex; align-items: center; gap: 8px; animation: slideIn 0.3s ease; }
+@keyframes slideIn { from { transform: translateX(30px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+.toast-dot-sm { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.toast-dot-sm.good { background: var(--teal); }
+.toast-dot-sm.moderate { background: var(--orange); }
+.toast-dot-sm.poor { background: #f06c3a; }
+.toast-dot-sm.info { background: var(--blue-icon); }
+.toast-dot-sm.danger { background: var(--red); }
+
+/* WS STATUS */
+.ws-status-badge { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: var(--text-mid); padding: 4px 10px; border: 1px solid var(--border); border-radius: 20px; background: var(--white); }
+.ws-status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-lite); transition: background 0.3s; }
+.ws-status-badge[data-state="connected"] .ws-status-dot { background: var(--teal); animation: wsPulse 2s infinite; }
+.ws-status-badge[data-state="connecting"] .ws-status-dot { background: var(--orange); animation: wsPulse 0.8s infinite; }
+.ws-status-badge[data-state="error"] .ws-status-dot { background: #f06c3a; }
+@keyframes wsPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+@keyframes numFlash { 0% { transform: translateY(4px); opacity: 0.4; } 100% { transform: translateY(0); opacity: 1; } }
+.num-flash { animation: numFlash 0.3s ease forwards; }
+
+/* SOUND TOGGLE (NEW) */
+.sound-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-mid);
+}
+.sound-toggle input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+/* RESPONSIVE */
+@media (max-width: 720px) {
+  .sensor-row, .bottom-grid { grid-template-columns: 1fr; }
+  .weather-panel { min-height: 180px; }
+  .card-ppm-value { font-size: 40px; }
+  .modal-box { width: 95vw; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar">
+  <div class="nav-brand">
+    <div class="nav-brand-icon">
+      <svg viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M2 10.5 C6.5 5.5 13 3 19.5 5.5" stroke="#4ab8d8" stroke-width="2" stroke-linecap="round"/>
+        <path d="M5 13.5 C8.5 9.5 13 8 18 10" stroke="#4ab8d8" stroke-width="2" stroke-linecap="round"/>
+        <path d="M8 16.5 C10.5 13.5 13 13 16 14.5" stroke="#4ab8d8" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="13" cy="20" r="2" fill="#4ab8d8"/>
+      </svg>
+    </div>
+    <div class="nav-brand-text">
+      <span class="nav-brand-title">WAMS</span>
+      <span class="nav-brand-sub">Wireless Air Monitoring System</span>
+    </div>
+  </div>
+  <div class="nav-right">
+    <div class="nav-device" id="nav-dev-1" data-offline>
+      <span class="nav-device-dot"></span><span>ESP32-1</span>
+    </div>
+    <div class="nav-device" id="nav-dev-2" data-offline>
+      <span class="nav-device-dot"></span><span>ESP32-2</span>
+    </div>
+    <div class="ws-status-badge" id="ws-badge" data-state="connecting">
+      <span class="ws-status-dot"></span><span id="ws-badge-label">Connecting</span>
+    </div>
+    <button class="nav-alert-btn" id="open-alerts-btn">
+      🔔 Alerts
+      <span class="alert-badge" id="alert-badge" style="display:none;">0</span>
+    </button>
+    <button class="nav-history-btn" id="open-history-btn">📊 History</button>
+    <button class="nav-settings-btn" id="open-modal-btn">Settings</button>
+  </div>
+</nav>
+
+<!-- ALERT BANNER -->
+<div class="alert-banner" id="alert-banner">
+  <div class="alert-banner-header">
+    <div class="alert-banner-icon">⚠️</div>
+    <div class="alert-banner-title" id="banner-title">Air Quality Alert</div>
+  </div>
+  <div class="alert-banner-body" id="banner-body">
+    Unhealthy air quality detected. Take precautions immediately.
+  </div>
+  <button class="alert-close-btn" id="banner-close-btn">Dismiss</button>
+</div>
+
+<!-- PAGE -->
+<div class="page">
+  <!-- SENSOR CARDS -->
+  <div class="sensor-row">
+    <div class="sensor-card" id="card-1">
+      <div class="danger-icon" id="danger-icon-1">⚠️</div>
+      <div class="card-top">
+        <div>
+          <div class="card-loc-label">Location 1</div>
+          <div class="card-loc-name">ESP32-1</div>
+        </div>
+        <div class="quality-pill offline" id="pill-1">OFFLINE</div>
+      </div>
+      <div class="card-ppm-label">Air Quality (PPM)</div>
+      <div class="card-ppm-value offline" id="ppm-val-1">– –</div>
+      <div class="card-ppm-unit">PPM – Parts Per Million</div>
+      <div class="card-progress-track"><div class="card-progress-fill" id="prog-1"></div></div>
+      <div class="card-updated" id="upd-1">Waiting for device…</div>
+    </div>
+    <div class="sensor-card" id="card-2">
+      <div class="danger-icon" id="danger-icon-2">⚠️</div>
+      <div class="card-top">
+        <div>
+          <div class="card-loc-label">Location 2</div>
+          <div class="card-loc-name">ESP32-2</div>
+        </div>
+        <div class="quality-pill offline" id="pill-2">OFFLINE</div>
+      </div>
+      <div class="card-ppm-label">Air Quality (PPM)</div>
+      <div class="card-ppm-value offline" id="ppm-val-2">– –</div>
+      <div class="card-ppm-unit">PPM – Parts Per Million</div>
+      <div class="card-progress-track"><div class="card-progress-fill" id="prog-2"></div></div>
+      <div class="card-updated" id="upd-2">Waiting for device…</div>
+    </div>
+  </div>
+
+  <!-- BOTTOM GRID -->
+  <div class="bottom-grid">
+    <!-- COMPARISON -->
+    <div class="comparison-panel">
+      <div class="panel-title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+        </svg>
+        Comparison Analysis
+      </div>
+      <div class="comp-cols">
+        <div class="comp-col"><div class="comp-device-name">ESP32-1</div><div class="comp-big" id="comp-1">– –</div></div>
+        <div class="comp-col"><div class="comp-device-name comp-diff-label">Difference</div><div class="comp-diff-big" id="comp-diff-val">– –</div><div class="comp-diff-pct" id="comp-diff-pct">–%</div></div>
+        <div class="comp-col"><div class="comp-device-name">ESP32-2</div><div class="comp-big moderate" id="comp-2">– –</div></div>
+      </div>
+      <div class="comp-divider-line"></div>
+      <div class="comp-higher-row" id="comp-higher-row"><span>↗ &nbsp;Waiting for sensors…</span></div>
+      <div class="comp-interp" id="comp-interp">Connect both ESP32 devices to see comparison analysis.</div>
+    </div>
+    <!-- WEATHER -->
+    <div class="weather-panel">
+      <div class="panel-title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ab8d8" stroke-width="2">
+          <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>
+        </svg>
+        Outdoor Weather
+      </div>
+      <div class="weather-placeholder" id="weather-placeholder">
+        <div style="font-size:13px;color:var(--text-mid);">Configure weather API in settings</div>
+        <button class="weather-setup-btn" id="weather-setup-btn">Setup</button>
+      </div>
+      <div class="weather-loaded" id="weather-loaded">
+        <div class="weather-main-row">
+          <div class="weather-emoji" id="w-emoji">☀️</div>
+          <div>
+            <div class="weather-temp-big" id="w-temp">–</div>
+            <div class="weather-desc-text" id="w-desc">–</div>
+          </div>
+        </div>
+        <div class="weather-grid">
+          <div class="weather-stat"><div class="weather-stat-label">Humidity</div><div class="weather-stat-val" id="w-humid">–</div></div>
+          <div class="weather-stat"><div class="weather-stat-label">Wind</div><div class="weather-stat-val" id="w-wind">–</div></div>
+          <div class="weather-stat"><div class="weather-stat-label">Pressure</div><div class="weather-stat-val" id="w-pres">–</div></div>
+          <div class="weather-stat"><div class="weather-stat-label">City</div><div class="weather-stat-val" id="w-city">–</div></div>
+        </div>
+        <div class="weather-updated-row" id="w-updated"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REFERENCE -->
+  <div class="reference-section">
+    <div class="ref-title">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+      MQ-135 Air Quality Reference
+    </div>
+    <div class="ref-dots-row">
+      <div class="ref-dot-item"><span class="ref-dot good"></span> Good <small style="color:var(--text-lite);font-weight:500">(0–200)</small></div>
+      <div class="ref-dot-item"><span class="ref-dot moderate"></span> Moderate <small style="color:var(--text-lite);font-weight:500">(200–400)</small></div>
+      <div class="ref-dot-item"><span class="ref-dot poor"></span> Poor <small style="color:var(--text-lite);font-weight:500">(400–600)</small></div>
+      <div class="ref-dot-item"><span class="ref-dot unhealthy"></span> Unhealthy <small style="color:var(--text-lite);font-weight:500">(600–800)</small></div>
+      <div class="ref-dot-item"><span class="ref-dot hazardous"></span> Hazardous <small style="color:var(--text-lite);font-weight:500">(800+)</small></div>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal-box small-modal">
+    <div class="modal-head"><h2>Settings</h2><button class="modal-close-btn" id="modal-close-btn">✕</button></div>
+    <div class="modal-section">
+      <h3>WebSocket Server</h3>
+      <p class="modal-hint">The Node.js server IP that receives data from ESP32 devices.</p>
+      <div class="modal-field"><label>Server WebSocket URL</label><input type="text" id="inp-ws-url" placeholder="ws://192.168.1.100:3000/ws"/></div>
+      <div class="status-row"><span class="status-dot-sm" id="modal-ws-dot"></span><span id="modal-ws-status">Not connected</span></div><br/>
+      <button class="modal-apply-btn" id="ws-apply-btn">Connect</button>
+    </div>
+    <div class="modal-section">
+      <h3>Outdoor Weather API</h3>
+      <p class="modal-hint">Free API key from <a href="https://openweathermap.org/api" target="_blank">openweathermap.org</a>.</p>
+      <div class="modal-field"><label>API Key</label><input type="text" id="inp-api-key" placeholder="Paste your OpenWeatherMap API key"/></div>
+      <div class="modal-field"><label>City</label><input type="text" id="inp-city" placeholder="e.g. London, UK"/></div>
+      <button class="modal-apply-btn" id="weather-apply-btn">Save &amp; Load</button>
+    </div>
+    <div class="modal-section">
+      <h3>Alert Notifications</h3>
+      <p class="modal-hint">Enable sound alerts for air quality warnings</p>
+      <div class="sound-toggle">
+        <input type="checkbox" id="sound-enabled" checked/>
+        <label for="sound-enabled">Enable sound alerts</label>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ALERTS MODAL (NEW) -->
+<div class="modal-backdrop" id="alerts-backdrop">
+  <div class="modal-box alert-modal">
+    <div class="modal-head">
+      <h2>🔔 Alert History</h2>
+      <button class="modal-close-btn" id="alerts-close-btn">✕</button>
+    </div>
+    <div class="alert-list" id="alert-list">
+      <p style="text-align:center;color:var(--text-lite);padding:40px 0;">No alerts yet. Alerts appear when air quality drops to POOR or worse.</p>
+    </div>
+  </div>
+</div>
+
+<!-- HISTORY MODAL -->
+<div class="modal-backdrop" id="history-backdrop">
+  <div class="modal-box">
+    <div class="modal-head"><h2>📊 7-Day Historical Data</h2><button class="modal-close-btn" id="history-close-btn">✕</button></div>
+    <div class="chart-controls">
+      <button class="active" data-period="24">Last 24 Hours</button>
+      <button data-period="168">Last 7 Days</button>
+      <button data-period="72">Last 3 Days</button>
+      <div style="flex:1"></div>
+      <select id="device-select" style="padding:8px 12px;border-radius:8px;border:1.5px solid var(--border);font-size:12px;font-weight:600;">
+        <option value="both">Both Devices</option>
+        <option value="ESP32-1">ESP32-1 Only</option>
+        <option value="ESP32-2">ESP32-2 Only</option>
+      </select>
+      <button class="export-btn" id="export-csv-btn">⬇ Export CSV</button>
+    </div>
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat-box"><div class="stat-box-label">Avg ESP32-1</div><div class="stat-box-value" id="avg-1">–</div><div class="stat-box-sub">PPM</div></div>
+      <div class="stat-box"><div class="stat-box-label">Avg ESP32-2</div><div class="stat-box-value" id="avg-2">–</div><div class="stat-box-sub">PPM</div></div>
+      <div class="stat-box"><div class="stat-box-label">Peak ESP32-1</div><div class="stat-box-value" id="max-1">–</div><div class="stat-box-sub">PPM</div></div>
+      <div class="stat-box"><div class="stat-box-label">Peak ESP32-2</div><div class="stat-box-value" id="max-2">–</div><div class="stat-box-sub">PPM</div></div>
+    </div>
+    <div class="chart-container"><canvas id="history-chart"></canvas></div>
+  </div>
+</div>
+
+<div id="toast-wrap"></div>
+
+<!-- AUDIO ELEMENT FOR ALERT SOUND -->
+<audio id="alert-sound" preload="auto">
+  <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBSuBzvLZiTYIGGe77emnUSgLUKjo8LdjHQU2keD..."/>
+</audio>
+
+<!-- Load external JavaScript -->
+<script src="wams_alerts.js"></script>
+</body>
+</html>
